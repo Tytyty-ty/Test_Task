@@ -1,0 +1,10 @@
+# Python
+backend/venv/
+**/__pycache__/
+*.py[cod]
+*.sqlite3
+
+# Environment
+.env
+.env.*
+!.env.*.example
