@@ -22,7 +22,7 @@ python manage.py test api.tests.test_task_views
 python manage.py test api.tests.test_serializer
 
 
-
+### Перепись тестиков
 1. TaskServiceTestCase:
 - test_create_task_converts_client_time_to_utc
 - test_create_task_rejects_nonexistent_local_time
@@ -34,6 +34,16 @@ python manage.py test api.tests.test_serializer
 - test_captcha_retries_until_attempt_limit_is_exceeded
 - test_proxy_dead_advances_proxy_and_fails_when_list_is_exhausted
 
+3. SchedulerConcurrencyTestCase
+- test_two_cycles_do_not_start_same_task_twice
+
+4. SchedulerBoundaryTestCase
+- test_task_does_not_start_before_start_at
+- test_task_starts_exactly_at_start_at
+- test_task_expires_exactly_at_end_at
+- test_expired_task_is_not_started
+- test_completed_task_is_not_started_again
+- test_failed_task_is_not_started_again
 
 3. TaskRepositoryTestCase
 - test_create_rejects_invalid_time_window
