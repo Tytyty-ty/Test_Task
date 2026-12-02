@@ -3,9 +3,9 @@ from unittest.mock import AsyncMock, patch
 from asgiref.sync import async_to_sync
 from django.test import TestCase
 from django.utils import timezone as django_timezone
-from api import MAX_CAPTCHA_ATTEMPTS, PROXY_STUBS
 from api.models import Task, TaskStatus
 from api.services.scheduler_service import SchedulerService
+from constants import MAX_CAPTCHA_ATTEMPTS, PROXY_STUBS
 
 
 class SchedulerServiceTestCase(TestCase):

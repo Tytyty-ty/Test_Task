@@ -3,13 +3,9 @@ import logging
 import random
 from typing import Literal, TypeAlias
 from django.utils import timezone as django_timezone
-from api import (
-	CAPTCHA_RETRY_DELAY_SECONDS,
-	PROXY_STUBS,
-	SCHEDULER_INTERVAL_SECONDS
-)
 from api.repositories import TaskRepository
 from api.services.task_service import TaskService
+from constants import CAPTCHA_RETRY_DELAY_SECONDS, PROXY_STUBS, SCHEDULER_INTERVAL_SECONDS
 
 logger = logging.getLogger(__name__)
 ViewerResult: TypeAlias = Literal['ok', 'captcha', 'proxy_dead']
@@ -35,18 +31,19 @@ class SchedulerService:
 		return claimed_tasks
 
 	@staticmethod
-	async def run_forever(interval: float = SCHEDULER_INTERVAL_SECONDS) -> None:
-		if interval <= 0:
-			raise ValueError('interval должен быть больше нуля')
-
-		while True:
+	async def run_forever(stop_event: asyncio.Event, interval: float = SCHEDULER_INTERVAL_SECONDS) -> None:
+		while not stop_event.is_set():
 			try:
 				await SchedulerService.run_once()
+			except asyncio.CancelledError:
+				raise
+			except Exception as e:
+				logger.exception('Ошибка при выполнении run_once: %s', e)
 
-			except Exception as exc:
-				logger.exception(f'Ошибка при выполнении планировщика: {exc}')
-
-			await asyncio.sleep(interval)
+			try:
+				await asyncio.wait_for(stop_event.wait(), timeout=interval)
+			except asyncio.TimeoutError:
+				pass
 
 	@staticmethod
 	async def _run_claimed_task(task_id: int) -> None:
@@ -69,23 +66,23 @@ class SchedulerService:
 			logger.info('Run viewer для %s. Прокся: %s', task.model, proxy)
 			result = run_viewer(task.model)
 
-			if result == 'ok':
-				return
-
-			if result == 'captcha':
-				if not await TaskRepository.increment_captcha_attempts(task_id):
-					await TaskRepository.fail_task(task_id, 'Попыток CAPTCHA лимит превышен', now)
+			match result:
+				case 'ok':
 					return
-				await asyncio.sleep(CAPTCHA_RETRY_DELAY_SECONDS)
-			elif result == 'proxy_dead':
-				if not await TaskRepository.advance_proxy(task_id, len(PROXY_STUBS)):
-					await TaskRepository.fail_task(task_id, 'Список прокси исчерпан', now)
+				case 'captcha':
+					if not await TaskRepository.increment_captcha_attempts(task_id):
+						await TaskRepository.fail_task(task_id, 'Попыток CAPTCHA лимит превышен', now)
+						return
+					await asyncio.sleep(CAPTCHA_RETRY_DELAY_SECONDS)
+				case 'proxy_dead':
+					if not await TaskRepository.advance_proxy(task_id, len(PROXY_STUBS)):
+						await TaskRepository.fail_task(task_id, 'Список прокси исчерпан', now)
+						return
+				case _:
+					await TaskRepository.fail_task(task_id, f'Неожиданный результат viewer: {result}', now)
 					return
-			else:
-				await TaskRepository.fail_task(task_id, f'Неожиданный результат viewer: {result}', now)
-				return
 
-			#локально переменная не меняется, второй раз запрашиваем с базы(в будущем может навредить из-за доп. запроса)
+			# локально переменная не меняется, второй раз запрашиваем с базы(в будущем может навредить из-за доп. запроса)
 			task = await TaskService.get_task(task_id)
 			if task is None:
 				return

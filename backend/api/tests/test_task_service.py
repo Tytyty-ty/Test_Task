@@ -1,7 +1,7 @@
 import datetime
 from asgiref.sync import async_to_sync
 from django.test import TestCase
-from api import InvalidTaskDataError
+from exceptions import InvalidTaskDataError
 from api.services.task_service import TaskService
 
 class TaskServiceTestCase(TestCase):

@@ -5,18 +5,9 @@ from django.core.exceptions import ValidationError
 from django.db import DatabaseError
 from django.db.models import F
 from django.utils import timezone as django_timezone
-from api import (
-    DEFAULT_QUERY_LIMIT,
-    InvalidTaskDataError,
-    MAX_CAPTCHA_ATTEMPTS,
-    MAX_COUNTER_VALUE,
-    MAX_PROXY_COUNT,
-    MAX_QUERY_LIMIT,
-    MIN_NON_NEGATIVE_INTEGER,
-    MIN_POSITIVE_INTEGER,
-    raise_persistence_error as _raise_persistence_error,
-)
 from api.models import Task, TaskStatus
+from constants import DEFAULT_QUERY_LIMIT, MAX_CAPTCHA_ATTEMPTS, MAX_COUNTER_VALUE, MAX_PROXY_COUNT, MAX_QUERY_LIMIT, MIN_NON_NEGATIVE_INTEGER, MIN_POSITIVE_INTEGER
+from exceptions import InvalidTaskDataError, raise_persistence_error as _raise_persistence_error
 
 class TaskRepository:
     @staticmethod

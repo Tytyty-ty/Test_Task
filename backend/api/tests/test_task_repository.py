@@ -5,9 +5,10 @@ from asgiref.sync import async_to_sync
 from django.core.exceptions import ValidationError
 from django.db import OperationalError
 from django.test import TestCase
-from api import (MAX_CAPTCHA_ATTEMPTS, MAX_COUNTER_VALUE, InvalidTaskDataError, MIN_NON_NEGATIVE_INTEGER, TaskPersistenceError)
 from api.models import Task, TaskStatus
 from api.repositories import TaskRepository
+from constants import MAX_CAPTCHA_ATTEMPTS, MAX_COUNTER_VALUE, MIN_NON_NEGATIVE_INTEGER
+from exceptions import InvalidTaskDataError, TaskPersistenceError
 
 class TaskRepositoryTestCase(TestCase):
     def setUp(self):
