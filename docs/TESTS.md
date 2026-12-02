@@ -4,6 +4,8 @@
 ## test_task_repository.py - проверяет работу с базой данных, валидацию и изменения состояния задач
 ## test_scheduler_service.py - проверяет запуск задач, повторных попыток и обработки ошибок
 ## test_models.py - проверяет создания модели и ограничений целостности данных
+## test_serializers.py - проверяет корректность данных
+## test_views.py - проверяет вьюхи
 
 
 ### Для запуска всех тестов используется команда:
@@ -16,6 +18,9 @@ python manage.py test api.tests.test_models
 python manage.py test api.tests.test_task_service
 python manage.py test api.tests.test_task_repository
 python manage.py test api.tests.test_scheduler_service
+python manage.py test api.tests.test_task_views
+python manage.py test api.tests.test_serializer
+
 
 
 1. TaskServiceTestCase:
@@ -57,3 +62,19 @@ python manage.py test api.tests.test_scheduler_service
 - test_task_creation
 - test_cannot_create_task_when_end_equals_start
 - test_cannot_create_task_when_end_before_start
+
+
+5. TaskViewTestCase
+- test_task_list_create_view
+- test_task_detail_view
+
+6. SerializerTestCase
+- test_valid_task_data
+- test_model_is_required
+- test_start_at_is_required
+- test_end_at_is_required
+- test_timezone_is_required
+- test_invalid_datetime_format
+- test_invalid_model_type
+- test_invalid_timezone
+- test_invalid_date_range
