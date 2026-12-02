@@ -1,6 +1,5 @@
-from django.urls import path
-from api import views
+from django.urls import include, path
 
 urlpatterns = [
-    path('api/', views.index, name='api_index'),
+    path('api/', include('api.urls')),
 ]

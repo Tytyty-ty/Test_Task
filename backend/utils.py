@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from rest_framework import serializers
+from api.models import Task
 from exceptions import InvalidTaskDataError
 from django.utils import timezone as django_timezone
 
@@ -22,3 +24,42 @@ class Utils:
 
 
         return utc_time
+
+    @staticmethod
+    def parse_client_datetime(value: str) -> datetime:
+        try:
+            result = datetime.fromisoformat(value)
+        except ValueError as exc:
+            raise serializers.ValidationError(
+                'Укажите дату и время в формате ISO 8601.') from exc
+
+        if result.tzinfo is not None:
+            raise serializers.ValidationError(
+                'Передавайте локальное время без UTC-смещения. '
+                'Часовой пояс указывается отдельно.')
+
+        return result
+
+    @staticmethod
+    def format_datetime(value, instance: 'Task') -> str | None:
+        client_timezone = ZoneInfo(instance.timezone)
+        if value is None:
+            return None
+        return value.astimezone(client_timezone).isoformat()
+
+    @staticmethod
+    def validate_timezone(value: str) -> str:
+        try:
+            ZoneInfo(value)
+            
+        except (ZoneInfoNotFoundError, ValueError, TypeError) as exc:
+            raise InvalidTaskDataError('Некорректный часовой пояс.',
+                details={'timezone': ['Укажите существующий часовой пояс.']}) from exc
+
+        return value
+
+    @staticmethod
+    def validate_date_range(start_at: datetime, end_at: datetime) -> None:
+        if end_at <= start_at:
+            raise InvalidTaskDataError('Некорректный диапазон дат.',
+                details={'end_at': ['Время окончания должно быть позже времени начала.']})
