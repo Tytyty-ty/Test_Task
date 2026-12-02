@@ -1,34 +1,22 @@
 from datetime import datetime
-from typing import Any, NoReturn
+from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError
 from django.db.models import F
 from django.utils import timezone as django_timezone
-from api.models import Task
-
-MIN_POSITIVE_INTEGER = 1
-MIN_NON_NEGATIVE_INTEGER = 0
-DEFAULT_QUERY_LIMIT = 100
-MAX_QUERY_LIMIT = 500
-MAX_COUNTER_VALUE = 32767
-MAX_PROXY_COUNT = MAX_COUNTER_VALUE + MIN_POSITIVE_INTEGER
-MAX_CAPTCHA_ATTEMPTS = 3
-
-
-class InvalidTaskDataError(ValueError):
-    def __init__(self, message: str, details: dict[str, list[str]] | None = None):
-        self.details = details or {}
-        super().__init__(message)
-
-
-class TaskPersistenceError(RuntimeError):
-    pass
-
-
-def _raise_persistence_error(operation: str, error: DatabaseError) -> NoReturn:
-    raise TaskPersistenceError(f'Не удалось выполнить операцию: {operation}') from error
-
+from api import (
+    DEFAULT_QUERY_LIMIT,
+    InvalidTaskDataError,
+    MAX_CAPTCHA_ATTEMPTS,
+    MAX_COUNTER_VALUE,
+    MAX_PROXY_COUNT,
+    MAX_QUERY_LIMIT,
+    MIN_NON_NEGATIVE_INTEGER,
+    MIN_POSITIVE_INTEGER,
+    raise_persistence_error as _raise_persistence_error,
+)
+from api.models import Task, TaskStatus
 
 class TaskRepository:
     @staticmethod
@@ -113,30 +101,31 @@ class TaskRepository:
             _raise_persistence_error('получить задание', exc)
 
     @staticmethod
-    async def increment_attempts(task_id: int, captcha: bool = False) -> bool:
+    async def increment_attempts(task_id: int) -> bool:
         TaskRepository._validate_task_id(task_id)
-        if not isinstance(captcha, bool):
-            raise InvalidTaskDataError(
-                'captcha должен быть булевым значением',
-                details={'captcha': ['Передайте true или false.']},
-            )
-
-        filters = {
-            'id': task_id,
-            'status': Task.Status.RUNNING,
-            'attempts__lt': MAX_COUNTER_VALUE,
-        }
-        updates = {'attempts': F('attempts') + MIN_POSITIVE_INTEGER}
-        if captcha:
-            filters['captcha_attempts__lt'] = MAX_CAPTCHA_ATTEMPTS
-            updates['captcha_attempts'] = F('captcha_attempts') + MIN_POSITIVE_INTEGER
-
         try:
-            updated = await Task.objects.filter(**filters).aupdate(**updates)
+            updated = await Task.objects.filter(id=task_id,
+                status=TaskStatus.RUNNING, attempts__lt=MAX_COUNTER_VALUE
+            ).aupdate(
+                attempts=F('attempts') + MIN_POSITIVE_INTEGER
+            )
             return updated == 1
         
         except DatabaseError as exc:
             _raise_persistence_error('увеличить счётчики попыток', exc)
+
+    @staticmethod
+    async def increment_captcha_attempts(task_id: int) -> bool:
+        TaskRepository._validate_task_id(task_id)
+        try:
+            updated = await Task.objects.filter(id=task_id,
+                status=TaskStatus.RUNNING, captcha_attempts__lt=MAX_CAPTCHA_ATTEMPTS
+            ).aupdate(
+                captcha_attempts=F('captcha_attempts') + MIN_POSITIVE_INTEGER
+            )
+            return updated == 1
+        except DatabaseError as exc:
+            _raise_persistence_error('увеличить счётчик CAPTCHA retries', exc)
 
     @staticmethod
     async def advance_proxy(task_id: int, proxy_count: int) -> bool:
@@ -147,8 +136,8 @@ class TaskRepository:
 
         try:
             updated = await Task.objects.filter(id=task_id,
-                status=Task.Status.RUNNING,
-                proxy_index__lt=proxy_count - MIN_POSITIVE_INTEGER,
+                status=TaskStatus.RUNNING,
+                proxy_index__lt=proxy_count - MIN_POSITIVE_INTEGER
             ).aupdate(proxy_index=F('proxy_index') + MIN_POSITIVE_INTEGER)
             return updated == 1
         
@@ -162,7 +151,7 @@ class TaskRepository:
 
         try:
             query = (
-                Task.objects.filter(status=Task.Status.PENDING,
+                Task.objects.filter(status=TaskStatus.PENDING,
                     start_at__lte=now, end_at__gt=now
                 ).order_by('start_at', 'id')[:limit]
                 .values_list('id', flat=True)
@@ -179,10 +168,10 @@ class TaskRepository:
 
         try:
             updated = await Task.objects.filter(id=task_id,
-                status=Task.Status.PENDING, start_at__lte=now,
+                status=TaskStatus.PENDING, start_at__lte=now,
                 end_at__gt=now
             ).aupdate(
-                status=Task.Status.RUNNING, started_at=now)
+                status=TaskStatus.RUNNING, started_at=now)
             return updated == 1
         
         except DatabaseError as exc:
@@ -195,14 +184,26 @@ class TaskRepository:
 
         try:
             updated = await Task.objects.filter(id=task_id,
-                status=Task.Status.RUNNING, end_at__lte=now
+                status=TaskStatus.RUNNING, end_at__lte=now
             ).aupdate(
-                status=Task.Status.COMPLETED,finished_at=now
+                status=TaskStatus.COMPLETED, finished_at=now
             )
             return updated == 1
         
         except DatabaseError as exc:
             _raise_persistence_error('завершить задание', exc)
+
+    @staticmethod
+    async def complete_expired_running_tasks(now: datetime) -> int:
+        TaskRepository._validate_datetime(now, 'now')
+
+        try:
+            return await Task.objects.filter(status=TaskStatus.RUNNING, end_at__lte=now
+            ).aupdate(
+                status=TaskStatus.COMPLETED, finished_at=now)
+        
+        except DatabaseError as exc:
+            _raise_persistence_error('завершить задачи с истёкшим окном', exc)
 
     @staticmethod
     async def fail_task(task_id: int, reason: str, now: datetime) -> bool:
@@ -213,11 +214,9 @@ class TaskRepository:
 
         try:
             updated = await Task.objects.filter(id=task_id,
-                status=Task.Status.RUNNING,
+                status=TaskStatus.RUNNING
             ).aupdate(
-                status=Task.Status.FAILED, error_reason=reason,
-                finished_at=now,
-            )
+                status=TaskStatus.FAILED, error_reason=reason, finished_at=now)
             return updated == 1
         
         except DatabaseError as exc:
@@ -228,9 +227,9 @@ class TaskRepository:
         TaskRepository._validate_datetime(now, 'now')
 
         try:
-            return await Task.objects.filter(status=Task.Status.PENDING,
+            return await Task.objects.filter(status=TaskStatus.PENDING,
                 end_at__lte=now
-            ).aupdate(status=Task.Status.EXPIRED,
+            ).aupdate(status=TaskStatus.EXPIRED,
                 finished_at=now
             )
         

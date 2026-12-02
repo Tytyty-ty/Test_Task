@@ -32,14 +32,14 @@ cd backend
 python -m venv venv
 ```
 
-Активация виртуального окружения:
+Активация виртуального окружения (из папки backend):
 
 **Windows (PowerShell):**
 ```powershell
 .\venv\Scripts\Activate.ps1
 ```
 
-Установка зависимостей и запуск:
+Установка зависимостей и запуск (из папки backend):
 
 ```bash
 pip install -r requirements.txt
