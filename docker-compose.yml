@@ -1,0 +1,75 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    container_name: task-backend
+    restart: unless-stopped
+
+    environment:
+      DJANGO_ENV: development
+      SECRET_KEY: ${SECRET_KEY:-local-development-only-key}
+      DEBUG: "True"
+      ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      DB_PATH: /data/db.sqlite3
+
+    volumes:
+      - sqlite_data:/data
+
+    ports:
+      - "8000:8000"
+
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py runserver 0.0.0.0:8000"
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/tasks/', timeout=3)"
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  scheduler:
+    build:
+      context: ./backend
+    container_name: task-scheduler
+    restart: unless-stopped
+
+    environment:
+      DJANGO_ENV: development
+      SECRET_KEY: ${SECRET_KEY:-local-development-only-key}
+      DEBUG: "True"
+      ALLOWED_HOSTS: localhost,127.0.0.1,backend
+      DB_PATH: /data/db.sqlite3
+
+    volumes:
+      - sqlite_data:/data
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    command: python manage.py run_scheduler
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: task-frontend
+    restart: unless-stopped
+
+    environment:
+      VITE_API_BASE_URL: http://backend:8000
+
+    ports:
+      - "5173:5173"
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  sqlite_data:

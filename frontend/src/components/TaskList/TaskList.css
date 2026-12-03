@@ -1,0 +1,18 @@
+.task-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+}
+
+.task-table th,
+.task-table td {
+    padding: 12px;
+    border-bottom: 1px solid #eee;
+    text-align: left;
+    font-size: 13px;
+}
+
+.task-table th {
+    color: #777;
+    font-weight: 500;
+}

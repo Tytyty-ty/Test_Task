@@ -1,0 +1,21 @@
+* {
+  box-sizing: border-box;
+}
+
+:root {
+  font-family: 'Inter';
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+input, button, select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}

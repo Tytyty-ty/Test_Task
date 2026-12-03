@@ -1,0 +1,91 @@
+
+.app-layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+.main-content {
+    flex: 1;
+    min-width: 0;
+    padding: 38px 50px;
+}
+
+.welcome-section {
+    background: #ffffff;
+    border: 1px solid #eaecf0;
+    border-radius: 12px;
+    padding: 28px;
+}
+
+.welcome-section h2 {
+    margin: 0 0 8px;
+    font-size: 18px;
+}
+
+.welcome-section p {
+    margin: 0;
+    color: #858b98;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.tasks-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.tasks-header h2 {
+    font-size: 18px;
+}
+
+.tasks-header button {
+    padding: 10px 14px;
+    border: none;
+    border-radius: 5px;
+    background: #000;
+    color: #fff;
+    cursor: pointer;
+}
+
+@media (max-width: 768px) {
+    .sidebar {
+        width: 70px;
+        padding: 24px 10px;
+    }
+
+    .sidebar-brand span,
+    .sidebar-label,
+    .sidebar-link:not(.active),
+    .sidebar-link {
+        font-size: 0;
+    }
+
+    .sidebar-brand {
+        padding: 0;
+        justify-content: center;
+    }
+
+    .sidebar-link {
+        justify-content: center;
+        padding: 12px 0;
+    }
+
+    .sidebar-footer {
+        justify-content: center;
+    }
+
+    .sidebar-user {
+        display: none;
+    }
+
+    .main-content {
+        padding: 24px 18px;
+    }
+
+    .header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
